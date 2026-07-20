@@ -1,0 +1,51 @@
+# Reusable workflow: the quota-resume / stale-task / completion sweeper.
+# Called on a cron schedule from a thin wrapper in the target repo
+# (see templates/sweep.yml). Operates on the CALLER's issues and PRs;
+# only the scripts are checked out from this repo.
+
+name: Sweep Claude tasks (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      stale_hours:
+        description: Re-fire a task with no PR after this many hours
+        type: string
+        required: false
+        default: '3'
+    secrets:
+      ROUTINE_FIRE_URL:
+        required: true
+      ROUTINE_TOKEN:
+        required: true
+      ORCHESTRATOR_CHECKOUT_TOKEN:
+        description: Only needed if this orchestrator repo is private
+        required: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Locate orchestrator repo and ref
+        id: orch
+        env:
+          JOB_WORKFLOW_REF: ${{ github.job_workflow_ref }}
+        run: |
+          echo "repo=$(echo "$JOB_WORKFLOW_REF" | cut -d/ -f1,2)" >> "$GITHUB_OUTPUT"
+          echo "ref=${JOB_WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.orch.outputs.repo }}
+          ref: ${{ steps.orch.outputs.ref }}
+          token: ${{ secrets.ORCHESTRATOR_CHECKOUT_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Re-fire pending and stale tasks
+        run: node scripts/sweep.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ROUTINE_FIRE_URL: ${{ secrets.ROUTINE_FIRE_URL }}
+          ROUTINE_TOKEN: ${{ secrets.ROUTINE_TOKEN }}
+          STALE_HOURS: ${{ inputs.stale_hours }}

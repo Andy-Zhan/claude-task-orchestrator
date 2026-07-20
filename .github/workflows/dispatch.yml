@@ -1,0 +1,44 @@
+# Reusable workflow: fire a Claude cloud session for the issue in the caller's
+# event. Called from a thin wrapper in the target repo (see templates/dispatch.yml).
+# The github context (event, repository, token) is the CALLER's — issue ops act
+# on the target repo. Only the scripts are checked out from this repo.
+
+name: Dispatch Claude task (reusable)
+
+on:
+  workflow_call:
+    secrets:
+      ROUTINE_FIRE_URL:
+        required: true
+      ROUTINE_TOKEN:
+        required: true
+      ORCHESTRATOR_CHECKOUT_TOKEN:
+        description: Only needed if this orchestrator repo is private
+        required: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Locate orchestrator repo and ref
+        id: orch
+        env:
+          JOB_WORKFLOW_REF: ${{ github.job_workflow_ref }} # owner/repo/.github/workflows/dispatch.yml@refs/heads/main
+        run: |
+          echo "repo=$(echo "$JOB_WORKFLOW_REF" | cut -d/ -f1,2)" >> "$GITHUB_OUTPUT"
+          echo "ref=${JOB_WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.orch.outputs.repo }}
+          ref: ${{ steps.orch.outputs.ref }}
+          token: ${{ secrets.ORCHESTRATOR_CHECKOUT_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fire Claude cloud session
+        run: node scripts/fire-task.mjs "${{ github.event.issue.number }}"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ROUTINE_FIRE_URL: ${{ secrets.ROUTINE_FIRE_URL }}
+          ROUTINE_TOKEN: ${{ secrets.ROUTINE_TOKEN }}

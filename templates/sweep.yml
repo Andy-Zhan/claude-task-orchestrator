@@ -1,0 +1,25 @@
+# Thin wrapper — copy to <target repo>/.github/workflows/claude-sweep.yml
+# Replace YOUR_GITHUB_USER with the owner of the claude-task-orchestrator repo.
+
+name: Sweep Claude tasks
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  actions: write # to record the quota reset time as a repo variable
+
+jobs:
+  sweep:
+    concurrency:
+      group: claude-sweep
+      cancel-in-progress: false
+    uses: YOUR_GITHUB_USER/claude-task-orchestrator/.github/workflows/sweep.yml@main
+    with:
+      stale_hours: '3'
+    secrets: inherit

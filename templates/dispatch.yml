@@ -1,0 +1,23 @@
+# Thin wrapper — copy to <target repo>/.github/workflows/claude-dispatch.yml
+# Replace YOUR_GITHUB_USER with the owner of the claude-task-orchestrator repo.
+# Pin @main to always get the latest orchestrator, or pin a tag/SHA for stability.
+
+name: Dispatch Claude task
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  dispatch:
+    if: contains(github.event.issue.labels.*.name, 'claude-task')
+    concurrency:
+      group: claude-dispatch-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    uses: YOUR_GITHUB_USER/claude-task-orchestrator/.github/workflows/dispatch.yml@main
+    secrets: inherit
