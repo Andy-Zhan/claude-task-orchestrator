@@ -31,18 +31,31 @@ jobs:
         env:
           JOB_WORKFLOW_REF: ${{ github.job_workflow_ref }}
         run: |
-          echo "repo=$(echo "$JOB_WORKFLOW_REF" | cut -d/ -f1,2)" >> "$GITHUB_OUTPUT"
-          echo "ref=${JOB_WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+          echo "github.job_workflow_ref='$JOB_WORKFLOW_REF'"
+          repo=$(printf '%s' "$JOB_WORKFLOW_REF" | cut -d/ -f1,2)
+          ref=${JOB_WORKFLOW_REF##*@}
+          # If job_workflow_ref is empty or resolved to the caller, checkout
+          # would silently clone the target repo (which has no scripts/). Fall
+          # back to the canonical orchestrator repo. Forks: change this default.
+          if [ -z "$repo" ] || [ "$repo" = "$GITHUB_REPOSITORY" ]; then
+            repo="Andy-Zhan/claude-task-orchestrator"
+            ref="main"
+            echo "job_workflow_ref unusable; falling back to $repo@$ref"
+          fi
+          echo "using orchestrator repo=$repo ref=$ref"
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: ${{ steps.orch.outputs.repo }}
           ref: ${{ steps.orch.outputs.ref }}
           token: ${{ secrets.ORCHESTRATOR_CHECKOUT_TOKEN || github.token }}
+          path: _orchestrator
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Re-fire pending and stale tasks
-        run: node scripts/sweep.mjs
+        run: node _orchestrator/scripts/sweep.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
