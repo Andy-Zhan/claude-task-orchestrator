@@ -1,5 +1,5 @@
 # Thin wrapper — copy to <target repo>/.github/workflows/claude-sweep.yml
-# Replace YOUR_GITHUB_USER with the owner of the claude-task-orchestrator repo.
+# Replace Andy-Zhan with the owner of the claude-task-orchestrator repo.
 
 name: Sweep Claude tasks
 
@@ -19,7 +19,7 @@ jobs:
     concurrency:
       group: claude-sweep
       cancel-in-progress: false
-    uses: YOUR_GITHUB_USER/claude-task-orchestrator/.github/workflows/sweep.yml@main
+    uses: Andy-Zhan/claude-task-orchestrator/.github/workflows/sweep.yml@main
     with:
       stale_hours: '3'
     secrets: inherit
