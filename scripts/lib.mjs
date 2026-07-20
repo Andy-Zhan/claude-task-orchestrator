@@ -128,7 +128,7 @@ ${issue.body ?? '(no description — use the title as the full task)'}
 ## Working rules
 - Do all work on branch \`${branch}\`. If it already exists on the remote, check it out and continue from it — a previous session may have made progress; review its commits before starting.
 - Commit in small increments and push after every commit, so progress survives if this session is interrupted.
-- When the task is complete, open a pull request from \`${branch}\` to the default branch. The PR body must include the line \`Fixes #${issue.number}\`.
+- When the task is complete, open a pull request from \`${branch}\` to the default branch. The PR body must include the line \`Fixes #${issue.number}\`. Merging is handled automatically once CI passes — do not merge the PR yourself.
 - If you cannot proceed (ambiguous requirements, missing access, broken environment), post a comment on issue #${issue.number} starting with \`BLOCKED:\` explaining exactly what you need, then stop.
 - Stay strictly within the scope of this issue.`;
 }

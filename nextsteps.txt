@@ -1,0 +1,9 @@
+Done. The repo is live and public at https://github.com/Andy-Zhan/claude-task-orchestrator, with two commits pushed: the initial scaffold, and a follow-up that bakes Andy-Zhan into the template wrappers so they're copy-paste ready.
+
+Since the repo is public, there's no extra Actions-access setup or checkout PAT needed. What remains, per target repo you want Claude working on:
+
+1. Copy templates/dispatch.yml → target repo's .github/workflows/claude-dispatch.yml, and templates/sweep.yml → .github/workflows/claude-sweep.yml.
+2. Create a routine at claude.ai/code/routines connected to that repo, add an HTTP trigger, and put its URL and token in the target repo's Actions secrets as ROUTINE_FIRE_URL and ROUTINE_TOKEN.
+3. Run the five gh label create commands from the README in that repo.
+
+Then open an issue, add the claude-task label, and the pipeline takes over. On the very first fire, glance at the dispatch workflow's log and the issue comment — if the routine endpoint's request or response shape differs from what I assumed ({"text": ...} in, session URL out), the raw response gets dumped into the issue comment and the fix is a one-liner in fireRoutine()/sessionUrl() in scripts/lib.mjs — which, thanks to the thin-wrapper setup, you fix once here and every repo gets it.

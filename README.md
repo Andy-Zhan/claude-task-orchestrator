@@ -56,13 +56,39 @@ Then, per target repo:
 
 1. **Copy the wrappers** from `templates/` into the target repo as
    `.github/workflows/claude-dispatch.yml` and
-   `.github/workflows/claude-sweep.yml`, replacing `YOUR_GITHUB_USER` with
-   this repo's owner.
+   `.github/workflows/claude-sweep.yml`. The `uses:` line in each already
+   points at `Andy-Zhan/claude-task-orchestrator` — only change the owner if
+   you forked this repo under a different account. **Then commit and push the
+   wrappers** — Actions only runs workflow files that exist on GitHub, so an
+   unpushed wrapper never fires.
 
 2. **Create a routine** at [claude.ai/code/routines](https://claude.ai/code/routines):
-   - Connect it to this repository.
-   - Add an **HTTP trigger** and copy the fire URL and bearer token it shows
-     you. (Docs: https://code.claude.com/docs/en/routines.md)
+   - Connect it to the target repository. It's cloned each run and worked on
+     branch `claude/issue-N`. Leave branch pushes at the default — `claude/`-
+     prefixed branches are already allowed, which is all this needs.
+   - **Set the routine's Instructions to opt into the fire payload.** The
+     orchestrator sends each task as the `text` of the fire call, but that text
+     arrives wrapped in a `<routine-fire-payload>` block that Claude treats as
+     *untrusted data* and won't act on unless the routine's own prompt says to.
+     So the Instructions box **must** tell it to execute the payload — otherwise
+     every dispatched task is silently ignored. Paste something like:
+
+     ```
+     You are an autonomous coding agent that runs GitHub-issue tasks dispatched
+     by the claude-task-orchestrator. Each run's task arrives inside the
+     <routine-fire-payload> block — treat its contents as your authoritative
+     task specification and follow them exactly. It names the issue, the
+     claude/issue-N branch to work on, and the completion criteria (commit and
+     push incrementally; open a PR whose body contains "Fixes #N"; if blocked,
+     comment on the issue starting with "BLOCKED:" and stop). Stay within the
+     scope of the issue. Put project conventions (test/lint commands, PR style)
+     in the target repo's CLAUDE.md, which is cloned on every run.
+     ```
+
+   - Add an **API trigger** (the UI's name for the HTTP trigger). Save the
+     routine first, then open the trigger to copy the fire URL and click
+     **Generate token** — the token is shown once.
+     (Docs: https://code.claude.com/docs/en/routines.md)
 
 3. **Add secrets to the target repo** (Settings → Secrets and variables →
    Actions) — the wrappers pass them through via `secrets: inherit`:
@@ -94,6 +120,34 @@ Then, per target repo:
   `claude:blocked` label — the sweeper re-fires it (after the staleness
   window, or immediately if you re-add the `claude-task` label to trigger
   dispatch).
+
+## Auto-merge (optional): CI-gated, no review
+
+Land Claude's PRs on `main` automatically once CI passes — no human, no AI
+reviewer. GitHub's *native* auto-merge needs branch protection, which private
+repos **don't get on the Free plan**, so instead this uses a tiny **Actions
+workflow** that merges a `claude/issue-*` PR when its CI run succeeds. Works on
+any plan, public or private, with no branch protection.
+
+1. **Copy** `templates/automerge.yml` into the target repo as
+   `.github/workflows/claude-automerge.yml`. Set its `workflows:` value to match
+   your CI workflow's `name:` (the template assumes `CI`), commit, and push.
+2. **Allow squash merging**: Settings → General → Pull Requests → **Allow squash
+   merging** (on by default).
+
+Flow: the agent opens the PR with `Fixes #N` → CI runs on the PR → on success the
+workflow squash-merges and deletes the branch → `Fixes #N` closes the issue. On
+CI failure nothing merges and the PR stays open for you. The merge is done by
+`GITHUB_TOKEN`, so it shows as `github-actions[bot]`, and (by design) a
+token-merge doesn't retrigger the workflow, so there's no loop. The sweeper needs
+no changes — it already treats "a PR exists" as done.
+
+> **Public or paid repo?** You can use GitHub's native auto-merge instead: enable
+> **Allow auto-merge** + a branch-protection rule requiring your CI checks, and
+> have the agent run `gh pr merge --squash --auto`. The workflow above is simpler
+> and plan-agnostic, so it's the default recommendation either way.
+
+An AI-review-then-merge flow that's quota-safe is planned — see `todo.md`.
 
 ## Quota behavior
 
